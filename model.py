@@ -1,0 +1,121 @@
+"""A Llama-style decoder written once, run on two backends: plain NumPy, or the NKI kernels.
+
+Weight names and layouts follow Hugging Face LlamaForCausalLM, so real weights can be dropped in.
+shortcut: no KV cache and at most 128 tokens, add both if longer generation is needed.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass
+class Config:
+    vocab: int = 1000
+    hidden: int = 192
+    mlp: int = 640
+    layers: int = 2
+    heads: int = 3
+    kv_heads: int = 1
+    eps: float = 1e-5
+    theta: float = 10000.0
+
+
+def random_weights(cfg, seed=0):
+    rng = np.random.default_rng(seed)
+    head = cfg.hidden // cfg.heads
+
+    def w(*shape, scale):
+        return (rng.standard_normal(shape) * scale).astype(np.float32)
+
+    weights = {"model.embed_tokens.weight": w(cfg.vocab, cfg.hidden, scale=1.0),
+               "model.norm.weight": w(cfg.hidden, scale=0.1) + 1,
+               "lm_head.weight": w(cfg.vocab, cfg.hidden, scale=cfg.hidden**-0.5)}
+    for i in range(cfg.layers):
+        p = f"model.layers.{i}."
+        for name, out, into in [("self_attn.q_proj", cfg.hidden, cfg.hidden),
+                                ("self_attn.k_proj", cfg.kv_heads * head, cfg.hidden),
+                                ("self_attn.v_proj", cfg.kv_heads * head, cfg.hidden),
+                                ("self_attn.o_proj", cfg.hidden, cfg.hidden),
+                                ("mlp.gate_proj", cfg.mlp, cfg.hidden),
+                                ("mlp.up_proj", cfg.mlp, cfg.hidden),
+                                ("mlp.down_proj", cfg.hidden, cfg.mlp)]:
+            weights[p + name + ".weight"] = w(out, into, scale=into**-0.5)
+        for name in ("input_layernorm", "post_attention_layernorm"):
+            weights[p + name + ".weight"] = w(cfg.hidden, scale=0.1) + 1
+    return weights
+
+
+class NumPy:
+    """The reference: float64, no tiling, written straight from the equations."""
+
+    def matmul(self, a, b):
+        return a.astype(np.float64) @ b
+
+    def rmsnorm(self, x, weight, eps):
+        return x / np.sqrt((x**2).mean(-1, keepdims=True) + eps) * weight
+
+    def rope(self, x, cos, sin):
+        a, b = np.split(x, 2, axis=1)
+        return np.concatenate([a * cos - b * sin, b * cos + a * sin], axis=1)
+
+    def attention(self, q, k, v, mask):
+        scores = q @ k.T / q.shape[1] ** 0.5 + mask
+        e = np.exp(scores - scores.max(-1, keepdims=True))
+        return e / e.sum(-1, keepdims=True) @ v
+
+    def silu_gate(self, gate, up):
+        return gate / (1 + np.exp(-gate)) * up
+
+
+class NKI:
+    """The port: every op runs as a kernel in NKI's CPU simulator."""
+
+    def __init__(self, kernels):
+        import nki
+        self.sim, self.k = nki.simulate, kernels
+
+    def _run(self, name, shape, *args, **kw):
+        out = np.full(shape, np.nan, np.float32)  # an unwritten element stays NaN and fails validation
+        args = [np.ascontiguousarray(a, np.float32) for a in args]
+        return np.asarray(self.sim(getattr(self.k, name))(*args, out, **kw))
+
+    def matmul(self, a, b):
+        return self._run("matmul", (a.shape[0], b.shape[1]), a, b)
+
+    def rmsnorm(self, x, weight, eps):
+        return self._run("rmsnorm", x.shape, x, weight[None], eps=eps)
+
+    def rope(self, x, cos, sin):
+        return self._run("rope", x.shape, x, cos, sin)
+
+    def attention(self, q, k, v, mask):
+        return self._run("attention", q.shape, q, k, v, mask)
+
+    def silu_gate(self, gate, up):
+        return self._run("silu_gate", gate.shape, gate, up)
+
+
+def forward(ops, cfg, weights, tokens):
+    """Logits for every position, shape [len(tokens), vocab]."""
+    t, head = len(tokens), cfg.hidden // cfg.heads
+    freqs = np.outer(np.arange(t), cfg.theta ** (-np.arange(0, head, 2) / head))
+    cos, sin = np.cos(freqs).astype(np.float32), np.sin(freqs).astype(np.float32)
+    mask = np.triu(np.full((t, t), -1e9, np.float32), 1)
+    x = weights["model.embed_tokens.weight"][tokens]
+    for i in range(cfg.layers):
+        p = f"model.layers.{i}."
+        linear = lambda name, v: ops.matmul(v, weights[p + name + ".weight"].T)
+        h = ops.rmsnorm(x, weights[p + "input_layernorm.weight"], cfg.eps)
+        q, k, v = (linear(f"self_attn.{n}_proj", h) for n in "qkv")
+        outs = []
+        for n in range(cfg.heads):
+            kv = n // (cfg.heads // cfg.kv_heads)  # several query heads share one key/value head
+            qh = ops.rope(q[:, n * head:(n + 1) * head], cos, sin)
+            kh = ops.rope(k[:, kv * head:(kv + 1) * head], cos, sin)
+            outs.append(ops.attention(qh, kh, v[:, kv * head:(kv + 1) * head], mask))
+        x = x + linear("self_attn.o_proj", np.concatenate(outs, axis=1))
+        h = ops.rmsnorm(x, weights[p + "post_attention_layernorm.weight"], cfg.eps)
+        x = x + linear("mlp.down_proj", ops.silu_gate(linear("mlp.gate_proj", h), linear("mlp.up_proj", h)))
+    x = ops.rmsnorm(x, weights["model.norm.weight"], cfg.eps)
+    return ops.matmul(x, weights["lm_head.weight"].T)
