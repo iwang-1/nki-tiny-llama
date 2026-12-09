@@ -49,7 +49,7 @@ def rope(x, cos, sin, out):
 
 @nki.jit
 def attention(q, k, v, mask, out):
-    """Causal attention for one head. q, k, v are [T, D]; mask is [T, T]; T and D <= 128."""
+    """Causal attention for one head. q is [T, D]; k, v are [N, D]; mask is [T, N]; T, N, D <= 128."""
     qt = nl.copy(nl.transpose(nl.load(q)))
     kt = nl.copy(nl.transpose(nl.load(k)))
     scores = nl.multiply(nl.matmul(qt, kt, transpose_x=True), q.shape[1] ** -0.5)

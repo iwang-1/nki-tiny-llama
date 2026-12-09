@@ -8,10 +8,27 @@ plain NumPy reference. I built it to learn how a model is moved onto an accelera
 
 Random weights, three 12-token prompts per config, 8 greedy tokens each, run in NKI's CPU simulator.
 
-| Config | Greedy tokens matched | Worst logit difference |
-|---|---|---|
-| 192 wide, 2 layers | 24/24 | 2.06e-06 |
-| 576 wide, 9/3 heads, 2 layers | 24/24 | 2.27e-06 |
+| Config | KV cache | Greedy tokens matched | Worst logit difference |
+|---|---|---|---|
+| 192 wide, 2 layers | no | 24/24 | 2.06e-06 |
+| 192 wide, 2 layers | yes | 24/24 | 2.05e-06 |
+| 576 wide, 9/3 heads, 2 layers | no | 24/24 | 2.27e-06 |
+| 576 wide, 9/3 heads, 2 layers | yes | 24/24 | 1.85e-06 |
+
+## KV cache
+
+Without a cache, every new token recomputes all earlier positions. The cache keeps each layer's keys
+(already rotated) and values, so only the new token goes through the model. The cached port is
+checked against a reference that never caches.
+
+Multiply-adds in matmuls and attention to generate 32 tokens after a 12-token prompt:
+
+| Config | Without cache | With cache | Ratio |
+|---|---|---|---|
+| 192 wide, 2 layers | 1,011,462,144 | 49,190,400 | 20.6x |
+| 576 wide, 9/3 heads, 2 layers | 6,797,463,552 | 331,448,832 | 20.5x |
+
+This counts arithmetic, not time. It is not a measured speedup on Trainium.
 
 ## What is in it
 
@@ -45,4 +62,4 @@ Needs Docker (NKI ships for Linux x86_64 only).
 - Random weights, not a trained model. The weight names follow Hugging Face so real ones can be added.
 - The reference is my own NumPy, so a misreading of the Llama equations would appear on both sides.
 - Simulator only: nothing here says anything about speed on Trainium.
-- At most 128 tokens, no KV cache.
+- At most 128 tokens.

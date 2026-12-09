@@ -1,7 +1,7 @@
 """A Llama-style decoder written once, run on two backends: plain NumPy, or the NKI kernels.
 
 Weight names and layouts follow Hugging Face LlamaForCausalLM, so real weights can be dropped in.
-shortcut: no KV cache and at most 128 tokens, add both if longer generation is needed.
+shortcut: at most 128 tokens, tile attention over keys if longer generation is needed.
 """
 
 from dataclasses import dataclass
@@ -96,23 +96,34 @@ class NKI:
         return self._run("silu_gate", gate.shape, gate, up)
 
 
-def forward(ops, cfg, weights, tokens):
-    """Logits for every position, shape [len(tokens), vocab]."""
+def forward(ops, cfg, weights, tokens, cache=None):
+    """Logits for every position, shape [len(tokens), vocab].
+
+    Pass the same list as `cache` on each call to feed only the new tokens: it keeps every layer's
+    keys and values, so earlier positions are never recomputed.
+    """
     t, head = len(tokens), cfg.hidden // cfg.heads
-    freqs = np.outer(np.arange(t), cfg.theta ** (-np.arange(0, head, 2) / head))
+    past = cache[0][0].shape[0] if cache else 0
+    freqs = np.outer(np.arange(past, past + t), cfg.theta ** (-np.arange(0, head, 2) / head))
     cos, sin = np.cos(freqs).astype(np.float32), np.sin(freqs).astype(np.float32)
-    mask = np.triu(np.full((t, t), -1e9, np.float32), 1)
+    mask = np.triu(np.full((t, past + t), -1e9, np.float32), past + 1)
     x = weights["model.embed_tokens.weight"][tokens]
     for i in range(cfg.layers):
         p = f"model.layers.{i}."
         linear = lambda name, v: ops.matmul(v, weights[p + name + ".weight"].T)
         h = ops.rmsnorm(x, weights[p + "input_layernorm.weight"], cfg.eps)
         q, k, v = (linear(f"self_attn.{n}_proj", h) for n in "qkv")
+        # Keys are stored already rotated, so only new positions go through RoPE.
+        k = np.concatenate([ops.rope(k[:, n:n + head], cos, sin) for n in range(0, k.shape[1], head)], axis=1)
+        if cache is not None:
+            if past:
+                k, v = np.concatenate([cache[i][0], k]), np.concatenate([cache[i][1], v])
+            cache[i:i + 1] = [(k, v)]
         outs = []
         for n in range(cfg.heads):
             kv = n // (cfg.heads // cfg.kv_heads)  # several query heads share one key/value head
             qh = ops.rope(q[:, n * head:(n + 1) * head], cos, sin)
-            kh = ops.rope(k[:, kv * head:(kv + 1) * head], cos, sin)
+            kh = k[:, kv * head:(kv + 1) * head]
             outs.append(ops.attention(qh, kh, v[:, kv * head:(kv + 1) * head], mask))
         x = x + linear("self_attn.o_proj", np.concatenate(outs, axis=1))
         h = ops.rmsnorm(x, weights[p + "post_attention_layernorm.weight"], cfg.eps)
