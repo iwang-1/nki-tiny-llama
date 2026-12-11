@@ -1,68 +1,58 @@
-"""Does the NKI port produce the same model? Compares logits and greedy tokens with the reference."""
+"""Does the NKI port produce the same model? Compares logits, probabilities and greedy tokens with the reference."""
 
 import numpy as np
 
 import kernels
-from model import NKI, Config, NumPy, forward, random_weights
+from model import NKI, Config, NumPy, forward, greedy, random_weights
+
+CONFIGS = [("192 wide, 2 layers, 3/1 heads", Config()),
+           ("576 wide, 2 layers, 9/3 heads", Config(hidden=576, mlp=1536, heads=9, kv_heads=3))]
 
 
-class Counting(NumPy):
-    """The reference, also counting the multiply-adds spent in matmuls and attention."""
-
-    macs = 0
-
-    def matmul(self, a, b):
-        self.macs += a.shape[0] * a.shape[1] * b.shape[1]
-        return super().matmul(a, b)
-
-    def attention(self, q, k, v, mask):
-        self.macs += 2 * q.shape[0] * k.shape[0] * q.shape[1]
-        return super().attention(q, k, v, mask)
+def rel(got, want):
+    """Largest error as a fraction of the largest magnitude in the reference. NaN counts as infinite."""
+    got, want = np.asarray(got, np.float64), np.asarray(want, np.float64)
+    if np.isnan(got).any():
+        return float("inf")
+    return float(np.abs(got - want).max() / max(np.abs(want).max(), 1e-30))
 
 
-def work(cfg, prompt=12, new_tokens=32):
-    """Multiply-adds to generate new_tokens, without and with the KV cache."""
-    weights, totals = random_weights(cfg), []
-    for cache in (None, []):
-        ops, tokens = Counting(), [1] * prompt
-        for step in range(new_tokens):
-            forward(ops, cfg, weights, tokens[-1:] if cache is not None and step else tokens, cache)
-            tokens.append(1)
-        totals.append(ops.macs)
-    return totals
+def validate(port, cfg, seed=0, prompts=3, new_tokens=8, prompt_len=12, cached=False):
+    """Generate with both sides, always following the reference's token so one miss is counted once.
 
-
-def validate(port, cfg, seed=0, prompts=3, new_tokens=8, cached=False):
-    """Return (tokens matched, tokens total, worst absolute logit difference)."""
+    Returns tokens matched, tokens total, rows (positions) whose top logit agrees, rows total,
+    and the worst absolute and relative error of logits and of next-token probabilities.
+    """
     weights, ref = random_weights(cfg, seed), NumPy()
     rng = np.random.default_rng(seed + 1)
-    matched, total, worst = 0, 0, 0.0
+    r = dict(matched=0, total=0, rows_ok=0, rows=0, logit_abs=0.0, logit_rel=0.0, prob_abs=0.0, prob_rel=0.0)
     for _ in range(prompts):
-        tokens = list(rng.integers(0, cfg.vocab, 12))
+        tokens = list(rng.integers(0, cfg.vocab, prompt_len))
         cache = [] if cached else None
         for step in range(new_tokens):
             # The reference never caches, so a cache bug cannot appear on both sides.
             want = forward(ref, cfg, weights, tokens)
             got = forward(port, cfg, weights, tokens[-1:] if cached and step else tokens, cache)
-            worst = max(worst, float(np.abs(want[-len(got):] - got).max()))  # NaN is handled below
-            if np.isnan(got).any():
-                worst = float("inf")
-            matched += int(want[-1].argmax() == got[-1].argmax())
-            total += 1
-            tokens.append(int(want[-1].argmax()))  # follow the reference, so one miss is counted once
-    return matched, total, worst
+            w = want[-len(got):]
+            r["logit_abs"] = max(r["logit_abs"], float(np.abs(w - got).max()) if not np.isnan(got).any() else float("inf"))
+            r["logit_rel"] = max(r["logit_rel"], rel(got, w))
+            r["rows_ok"] += int((w.argmax(1) == got.argmax(1)).sum())
+            r["rows"] += len(got)
+            wp, wt = greedy(ref, want)
+            gp, gt = greedy(port, got)
+            r["prob_abs"] = max(r["prob_abs"], float(np.abs(wp - gp).max()) if not np.isnan(gp).any() else float("inf"))
+            r["prob_rel"] = max(r["prob_rel"], rel(gp, wp))
+            r["matched"] += int(wt == gt)
+            r["total"] += 1
+            tokens.append(wt)
+    return r
 
 
 if __name__ == "__main__":
     port = NKI(kernels)
-    print("| Config | KV cache | Greedy tokens matched | Worst logit difference |\n|---|---|---|---|")
-    configs = [("192 wide, 2 layers", Config()),
-               ("576 wide, 9/3 heads, 2 layers", Config(hidden=576, mlp=1536, heads=9, kv_heads=3))]
-    for label, cfg in configs:
+    print("| Config | KV cache | Greedy tokens matched | Top-1 rows matched | Worst logit abs error |\n|---|---|---|---|---|")
+    for label, cfg in CONFIGS:
         for cached in (False, True):
-            matched, total, worst = validate(port, cfg, cached=cached)
-            print(f"| {label} | {'yes' if cached else 'no'} | {matched}/{total} | {worst:.2e} |", flush=True)
-    print("\n| Config | Multiply-adds without cache | With cache | Ratio |\n|---|---|---|---|")
-    for label, cfg in configs:
-        plain, cached = work(cfg)
-        print(f"| {label} | {plain:,} | {cached:,} | {plain / cached:.1f}x |")
+            r = validate(port, cfg, cached=cached)
+            print(f"| {label} | {'yes' if cached else 'no'} | {r['matched']}/{r['total']} | "
+                  f"{r['rows_ok']}/{r['rows']} | {r['logit_abs']:.2e} |", flush=True)
