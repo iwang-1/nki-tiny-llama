@@ -14,10 +14,10 @@ It is a correctness and work-counting project. It has no Trainium hardware timin
 All numbers below come from scripts in this repo; the raw output is in [`evidence/`](evidence).
 
 - **Correctness:** across 2 configs, 4 prompt lengths (1, 12, 64, 100 tokens), with and without the
-  KV cache, 16 greedy tokens each (16 generation runs per config pair, 256 tokens in all), every greedy token matches the
+  KV cache, 16 greedy tokens per row of the table (16 rows, 256 tokens in all), every greedy token matches the
   reference and every position's top-1 logit matches. Worst logit error is 2.7e-06 absolute
   (6.4e-07 relative to the largest logit). See [errors.md](evidence/errors.md).
-- **Per-kernel tests:** 12 kernels-level tests over 1, 2, 127, 128, 129 and 300 rows (plus larger matmul shapes),
+- **Per-kernel tests:** 12 kernel-level tests over 1, 2, 127, 128, 129 and 300 rows (plus larger matmul shapes),
   and 4 end-to-end tests. 16 tests in all (`./run.sh test`, also run by CI).
 - **Mutation check:** 25 planted bugs in 10 kernels, **25 caught** by the tests. The first run caught 24; the survivor
   (attention without the row-max subtraction) exposed a test gap, which `test_attention_large_scores`
