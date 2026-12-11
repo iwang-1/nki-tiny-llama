@@ -71,6 +71,12 @@ class Kernels(unittest.TestCase):
             mask = np.triu(np.full((t, n), -1e9, np.float32), past + 1)
             self.close(port.attention(q, k, v, mask, head, kv), ref.attention(q, k, v, mask, head, kv))
 
+    def test_attention_large_scores(self):
+        rng = np.random.default_rng(11)  # scores in the hundreds: exp overflows unless the row max is subtracted
+        q, k, v = rand(rng, 6, 16, scale=30), rand(rng, 6, 16, scale=30), rand(rng, 6, 16)
+        mask = np.triu(np.full((6, 6), -1e9, np.float32), 1)
+        self.close(port.attention(q, k, v, mask, 16, 1), ref.attention(q, k, v, mask, 16, 1))
+
     def test_attention_ignores_future_keys(self):
         rng = np.random.default_rng(6)
         q, k, v = rand(rng, 8, 16), rand(rng, 8, 16), rand(rng, 8, 16)

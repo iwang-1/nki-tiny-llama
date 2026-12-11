@@ -1,0 +1,258 @@
+{
+ "total": 25,
+ "caught": 25,
+ "mutants": [
+  {
+   "kernel": "matmul",
+   "bug": "accumulate with subtract",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_matmul.test_matmul",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "matmul",
+   "bug": "last row tile always 128 rows",
+   "caught": true,
+   "failing_tests": [
+    "test_a_planted_bug_is_caught.test_a_planted_bug_is_caught",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_matmul.test_matmul",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "matmul",
+   "bug": "last depth tile always 128",
+   "caught": true,
+   "failing_tests": [
+    "test_a_planted_bug_is_caught.test_a_planted_bug_is_caught",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_matmul.test_matmul",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "rmsnorm",
+   "bug": "mean divides by D-1",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_rmsnorm.test_rmsnorm"
+   ]
+  },
+  {
+   "kernel": "rmsnorm",
+   "bug": "weight not applied",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_rmsnorm.test_rmsnorm"
+   ]
+  },
+  {
+   "kernel": "rmsnorm",
+   "bug": "row tile leaves a gap",
+   "caught": true,
+   "failing_tests": [
+    "test_rmsnorm.test_rmsnorm"
+   ]
+  },
+  {
+   "kernel": "rope",
+   "bug": "rotation sign flipped",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_rope.test_rope"
+   ]
+  },
+  {
+   "kernel": "rope",
+   "bug": "row tile leaves a gap",
+   "caught": true,
+   "failing_tests": [
+    "test_rope.test_rope"
+   ]
+  },
+  {
+   "kernel": "rope",
+   "bug": "second head reuses first head's columns",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_rope.test_rope"
+   ]
+  },
+  {
+   "kernel": "attention",
+   "bug": "no 1/sqrt(d) scale",
+   "caught": true,
+   "failing_tests": [
+    "test_attention.test_attention",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "attention",
+   "bug": "causal mask dropped",
+   "caught": true,
+   "failing_tests": [
+    "test_attention.test_attention",
+    "test_attention_ignores_future_keys.test_attention_ignores_future_keys",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "attention",
+   "bug": "every query head uses key/value head 0",
+   "caught": true,
+   "failing_tests": [
+    "test_attention.test_attention",
+    "test_grouped_query_heads.test_grouped_query_heads"
+   ]
+  },
+  {
+   "kernel": "attention",
+   "bug": "wrong group size",
+   "caught": true,
+   "failing_tests": [
+    "test_attention.test_attention",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "attention",
+   "bug": "row max not subtracted",
+   "caught": true,
+   "failing_tests": [
+    "test_attention_large_scores.test_attention_large_scores"
+   ]
+  },
+  {
+   "kernel": "silu_gate",
+   "bug": "sigmoid dropped",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_silu_gate.test_silu_gate"
+   ]
+  },
+  {
+   "kernel": "silu_gate",
+   "bug": "row tile leaves a gap",
+   "caught": true,
+   "failing_tests": [
+    "test_silu_gate.test_silu_gate"
+   ]
+  },
+  {
+   "kernel": "add",
+   "bug": "subtract instead of add",
+   "caught": true,
+   "failing_tests": [
+    "test_add.test_add",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "add",
+   "bug": "row tile leaves a gap",
+   "caught": true,
+   "failing_tests": [
+    "test_add.test_add"
+   ]
+  },
+  {
+   "kernel": "embed",
+   "bug": "always row 0",
+   "caught": true,
+   "failing_tests": [
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_embed.test_embed",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "softmax",
+   "bug": "row sum not divided out",
+   "caught": true,
+   "failing_tests": [
+    "test_port_matches_reference.test_port_matches_reference",
+    "test_softmax.test_softmax"
+   ]
+  },
+  {
+   "kernel": "softmax",
+   "bug": "row max not subtracted",
+   "caught": true,
+   "failing_tests": [
+    "test_softmax.test_softmax"
+   ]
+  },
+  {
+   "kernel": "softmax",
+   "bug": "row tile leaves a gap",
+   "caught": true,
+   "failing_tests": [
+    "test_softmax.test_softmax"
+   ]
+  },
+  {
+   "kernel": "argmax",
+   "bug": "index of the minimum",
+   "caught": true,
+   "failing_tests": [
+    "test_argmax.test_argmax",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "argmax",
+   "bug": "ties go to the last index",
+   "caught": true,
+   "failing_tests": [
+    "test_argmax.test_argmax",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads",
+    "test_port_matches_reference.test_port_matches_reference"
+   ]
+  },
+  {
+   "kernel": "append_rows",
+   "bug": "new rows overwrite the start",
+   "caught": true,
+   "failing_tests": [
+    "test_append_rows.test_append_rows",
+    "test_cached_port_matches_uncached_reference.test_cached_port_matches_uncached_reference",
+    "test_grouped_query_heads.test_grouped_query_heads"
+   ]
+  }
+ ]
+}
