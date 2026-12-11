@@ -1,5 +1,8 @@
 # nki-tiny-llama
 
+[![CI](https://github.com/iwang-1/nki-tiny-llama/actions/workflows/ci.yml/badge.svg)](https://github.com/iwang-1/nki-tiny-llama/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A Llama-style decoder with its math written as [NKI](https://awsdocs-neuron.readthedocs-hosted.com/en/latest/nki/index.html)
 kernels (AWS Trainium's kernel language), and a check that the port computes the same model as a
 plain NumPy reference. I built it to learn how a model is moved onto an accelerator.
