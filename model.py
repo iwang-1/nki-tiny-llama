@@ -1,10 +1,10 @@
 """A Llama-style decoder written once, run on two backends: plain NumPy, or the NKI kernels.
 
 Weight names and layouts follow Hugging Face LlamaForCausalLM, so real weights can be dropped in.
-shortcut: at most 128 tokens, tile attention over keys if longer generation is needed.
+The NKI backend streams causal attention over query and key tiles of at most 128 rows.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -19,6 +19,43 @@ class Config:
     kv_heads: int = 1
     eps: float = 1e-5
     theta: float = 10000.0
+
+    def __post_init__(self):
+        if min(self.vocab, self.hidden, self.mlp, self.layers, self.heads, self.kv_heads) < 1:
+            raise ValueError("all model dimensions must be positive")
+        if self.hidden % (2 * self.heads) or self.heads % self.kv_heads:
+            raise ValueError("need even head width and complete groups of query heads")
+
+
+class KVCache:
+    """Fixed-capacity float32 cache for one sequence and one set of weights.
+
+    Only the prefix [:length] is valid. Each layer writes its new K/V rows
+    directly into the unused tail, and forward publishes the new length after
+    the last layer succeeds. Truncate to reuse a shared prompt across branches.
+    """
+
+    def __init__(self, cfg, capacity):
+        if capacity < 1:
+            raise ValueError("cache capacity must be positive")
+        self._cfg = replace(cfg)
+        self.length = 0
+        self.capacity = capacity
+        width = cfg.kv_heads * (cfg.hidden // cfg.heads)
+        self.keys = np.empty((cfg.layers, capacity, width), np.float32)
+        self.values = np.empty_like(self.keys)
+
+    def check(self, cfg, count):
+        if cfg != self._cfg:
+            raise ValueError("cache was allocated for a different model configuration")
+        if count + self.length > self.capacity:
+            raise ValueError(f"cache capacity {self.capacity} exceeded by {self.length + count} tokens")
+
+    def truncate(self, length=0):
+        """Roll back to a previous prefix. The next call overwrites stale tail rows."""
+        if not isinstance(length, (int, np.integer)) or not 0 <= length <= self.length:
+            raise ValueError("can only truncate to an existing prefix")
+        self.length = int(length)
 
 
 def random_weights(cfg, seed=0):
@@ -49,8 +86,8 @@ def random_weights(cfg, seed=0):
 class NumPy:
     """The reference: float64, no tiling, written straight from the equations."""
 
-    def matmul(self, a, b):
-        return a.astype(np.float64) @ b
+    def matmul(self, a, b, out=None):
+        return np.matmul(a.astype(np.float64), b, out=out)
 
     def add(self, a, b):
         return a + b
@@ -61,12 +98,12 @@ class NumPy:
     def rmsnorm(self, x, weight, eps):
         return x / np.sqrt((x**2).mean(-1, keepdims=True) + eps) * weight
 
-    def rope(self, x, cos, sin, head):
-        out = []
+    def rope(self, x, cos, sin, head, out=None):
+        parts = []
         for n in range(0, x.shape[1], head):
             a, b = np.split(x[:, n:n + head], 2, axis=1)
-            out.append(np.concatenate([a * cos - b * sin, b * cos + a * sin], axis=1))
-        return np.concatenate(out, axis=1)
+            parts.extend([a * cos - b * sin, b * cos + a * sin])
+        return np.concatenate(parts, axis=1, out=out)
 
     def attention(self, q, k, v, mask, head, kv_heads):
         group, outs = (q.shape[1] // head) // kv_heads, []
@@ -77,6 +114,11 @@ class NumPy:
             e = np.exp(scores - scores.max(-1, keepdims=True))
             outs.append(e / e.sum(-1, keepdims=True) @ vg)
         return np.concatenate(outs, axis=1)
+
+    def causal_attention(self, q, k, v, head, kv_heads):
+        # Deliberately dense, so the oracle shares no blocking or running state with NKI.
+        mask = np.triu(np.full((len(q), len(k)), -np.inf), len(k) - len(q) + 1)
+        return self.attention(q, k, v, mask, head, kv_heads)
 
     def silu_gate(self, gate, up):
         return gate / (1 + np.exp(-gate)) * up
@@ -99,13 +141,20 @@ class NKI:
         import nki
         self.sim, self.k = nki.simulate, kernels
 
-    def _run(self, name, shape, *args, **kw):
-        out = np.full(shape, np.nan, np.float32)  # an unwritten element stays NaN and fails validation
+    def _run(self, name, shape, *args, out=None, **kw):
+        if out is None:
+            out = np.empty(shape, np.float32)
+        elif out.shape != shape or out.dtype != np.float32 or not out.flags.c_contiguous:
+            raise ValueError("output must be a contiguous float32 tensor of the requested shape")
+        out.fill(np.nan)  # an unwritten element stays NaN, even when reusing cache storage
         args = [np.ascontiguousarray(a, np.int32 if a.dtype.kind in "iu" else np.float32) for a in args]
-        return np.asarray(self.sim(getattr(self.k, name))(*args, out, **kw))
+        # Simulated nl.store updates the supplied array, including a contiguous
+        # slice of a larger buffer. Returning that view keeps the cache in place.
+        self.sim(getattr(self.k, name))(*args, out, **kw)
+        return out
 
-    def matmul(self, a, b):
-        return self._run("matmul", (a.shape[0], b.shape[1]), a, b)
+    def matmul(self, a, b, out=None):
+        return self._run("matmul", (a.shape[0], b.shape[1]), a, b, out=out)
 
     def add(self, a, b):
         return self._run("add", a.shape, a, b)
@@ -116,11 +165,20 @@ class NKI:
     def rmsnorm(self, x, weight, eps):
         return self._run("rmsnorm", x.shape, x, weight[None], eps=eps)
 
-    def rope(self, x, cos, sin, head):
-        return self._run("rope", x.shape, x, cos, sin, head=head)
+    def rope(self, x, cos, sin, head, out=None):
+        return self._run("rope", x.shape, x, cos, sin, head=head, out=out)
 
     def attention(self, q, k, v, mask, head, kv_heads):
         return self._run("attention", q.shape, q, k, v, mask, head=head, kv_heads=kv_heads)
+
+    def causal_attention(self, q, k, v, head, kv_heads):
+        if q.ndim != 2 or k.ndim != 2 or v.ndim != 2 or q.shape[1] == 0:
+            raise ValueError("expected rank-two queries, keys and values")
+        if head < 1 or head > 128 or kv_heads < 1 or q.shape[1] % (head * kv_heads):
+            raise ValueError("head must be in [1, 128] and query heads must form complete KV groups")
+        if not 0 < len(q) <= len(k) or k.shape != v.shape or k.shape[1] != head * kv_heads:
+            raise ValueError("expected nonempty queries and matching keys/values including the current queries")
+        return self._run("causal_attention", q.shape, q, k, v, head=head, kv_heads=kv_heads)
 
     def silu_gate(self, gate, up):
         return self._run("silu_gate", gate.shape, gate, up)
@@ -138,32 +196,52 @@ class NKI:
 def forward(ops, cfg, weights, tokens, cache=None):
     """Logits for every position, shape [len(tokens), vocab].
 
-    Pass the same list as `cache` on each call to feed only the new tokens: it keeps every layer's
-    keys and values, so earlier positions are never recomputed.
-    Still on the host: the cos/sin and mask tables, and views of weights (transposes).
+    Feed only the new tokens with the same KVCache on each call. A plain
+    list is also supported as a baseline that copies the prefix on append.
+    Still on the host: the cos/sin tables, and views of weights (transposes).
     """
     t, head = len(tokens), cfg.hidden // cfg.heads
-    past = cache[0][0].shape[0] if cache else 0
+    if not t:
+        raise ValueError("at least one token is required")
+    fixed = isinstance(cache, KVCache)
+    if fixed:
+        cache.check(cfg, t)
+        past = cache.length
+    else:
+        past = cache[0][0].shape[0] if cache else 0
+        next_cache = []
     freqs = np.outer(np.arange(past, past + t), cfg.theta ** (-np.arange(0, head, 2) / head))
     cos, sin = np.cos(freqs).astype(np.float32), np.sin(freqs).astype(np.float32)
-    mask = np.triu(np.full((t, past + t), -1e9, np.float32), past + 1)
     x = ops.embed(weights["model.embed_tokens.weight"], np.asarray(tokens, np.int32)[:, None])
     for i in range(cfg.layers):
         p = f"model.layers.{i}."
-        linear = lambda name, v: ops.matmul(v, weights[p + name + ".weight"].T)
+        def linear(name, v, out=None):
+            return ops.matmul(v, weights[p + name + ".weight"].T, out=out)
+
         h = ops.rmsnorm(x, weights[p + "input_layernorm.weight"], cfg.eps)
-        q, k, v = (linear(f"self_attn.{n}_proj", h) for n in "qkv")
-        # Keys are stored already rotated, so only new positions go through RoPE.
-        q, k = ops.rope(q, cos, sin, head), ops.rope(k, cos, sin, head)
-        if cache is not None:
+        # V projection and K rotation write directly to their destination.
+        # Neither requires a second copy of the existing prefix or the tail.
+        k_dst = cache.keys[i, past:past + t] if fixed else None
+        v_dst = cache.values[i, past:past + t] if fixed else None
+        q = ops.rope(linear("self_attn.q_proj", h), cos, sin, head)
+        k = ops.rope(linear("self_attn.k_proj", h), cos, sin, head, out=k_dst)
+        v = linear("self_attn.v_proj", h, out=v_dst)
+        if fixed:
+            k, v = cache.keys[i, :past + t], cache.values[i, :past + t]
+        elif cache is not None:
             if past:
                 k, v = ops.append(cache[i][0], k), ops.append(cache[i][1], v)
-            cache[i:i + 1] = [(k, v)]
-        x = ops.add(x, linear("self_attn.o_proj", ops.attention(q, k, v, mask, head, cfg.kv_heads)))
+            next_cache.append((k, v))
+        x = ops.add(x, linear("self_attn.o_proj", ops.causal_attention(q, k, v, head, cfg.kv_heads)))
         h = ops.rmsnorm(x, weights[p + "post_attention_layernorm.weight"], cfg.eps)
         x = ops.add(x, linear("mlp.down_proj", ops.silu_gate(linear("mlp.gate_proj", h), linear("mlp.up_proj", h))))
     x = ops.rmsnorm(x, weights["model.norm.weight"], cfg.eps)
-    return ops.matmul(x, weights["lm_head.weight"].T)
+    logits = ops.matmul(x, weights["lm_head.weight"].T)
+    if fixed:
+        cache.length += t
+    elif cache is not None:
+        cache[:] = next_cache
+    return logits
 
 
 def greedy(ops, logits):

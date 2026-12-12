@@ -3,7 +3,7 @@
 import numpy as np
 
 import kernels
-from model import NKI, Config, NumPy, forward, greedy, random_weights
+from model import NKI, Config, KVCache, NumPy, forward, greedy, random_weights
 
 CONFIGS = [("192 wide, 2 layers, 3/1 heads", Config()),
            ("576 wide, 2 layers, 9/3 heads", Config(hidden=576, mlp=1536, heads=9, kv_heads=3))]
@@ -28,7 +28,7 @@ def validate(port, cfg, seed=0, prompts=3, new_tokens=8, prompt_len=12, cached=F
     r = dict(matched=0, total=0, rows_ok=0, rows=0, logit_abs=0.0, logit_rel=0.0, prob_abs=0.0, prob_rel=0.0)
     for _ in range(prompts):
         tokens = list(rng.integers(0, cfg.vocab, prompt_len))
-        cache = [] if cached else None
+        cache = KVCache(cfg, prompt_len + new_tokens) if cached else None
         for step in range(new_tokens):
             # The reference never caches, so a cache bug cannot appear on both sides.
             want = forward(ref, cfg, weights, tokens)

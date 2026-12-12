@@ -5,7 +5,7 @@
  },
  "runs": {
   "192 wide, 2 layers, 3/1 heads": {
-   "no": {
+   "off": {
     "embed": {
      "load_bytes": 679360,
      "store_bytes": 675840,
@@ -38,8 +38,8 @@
      "macs": 0,
      "calls": 128
     },
-    "attention": {
-     "load_bytes": 2468224,
+    "causal_attention": {
+     "load_bytes": 2252800,
      "store_bytes": 1351680,
      "transpose_tiles": 448,
      "matmul_tiles": 384,
@@ -79,7 +79,7 @@
      "calls": 32
     }
    },
-   "yes": {
+   "copy": {
     "embed": {
      "load_bytes": 33196,
      "store_bytes": 33024,
@@ -112,8 +112,8 @@
      "macs": 0,
      "calls": 128
     },
-    "attention": {
-     "load_bytes": 975264,
+    "causal_attention": {
+     "load_bytes": 967168,
      "store_bytes": 66048,
      "transpose_tiles": 448,
      "matmul_tiles": 384,
@@ -160,10 +160,84 @@
      "macs": 0,
      "calls": 124
     }
+   },
+   "fixed": {
+    "embed": {
+     "load_bytes": 33196,
+     "store_bytes": 33024,
+     "calls": 32,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0
+    },
+    "rmsnorm": {
+     "load_bytes": 288000,
+     "store_bytes": 165120,
+     "calls": 160,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0
+    },
+    "matmul": {
+     "load_bytes": 144928256,
+     "store_bytes": 854496,
+     "transpose_tiles": 1472,
+     "matmul_tiles": 1472,
+     "macs": 48413184,
+     "calls": 480
+    },
+    "rope": {
+     "load_bytes": 132096,
+     "store_bytes": 88064,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 128
+    },
+    "causal_attention": {
+     "load_bytes": 967168,
+     "store_bytes": 66048,
+     "transpose_tiles": 448,
+     "matmul_tiles": 384,
+     "macs": 777216,
+     "calls": 64
+    },
+    "add": {
+     "load_bytes": 264192,
+     "store_bytes": 132096,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 128
+    },
+    "silu_gate": {
+     "load_bytes": 440320,
+     "store_bytes": 220160,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 64
+    },
+    "softmax": {
+     "load_bytes": 128000,
+     "store_bytes": 128000,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 32
+    },
+    "argmax": {
+     "load_bytes": 256000,
+     "store_bytes": 128,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 32
+    }
    }
   },
   "576 wide, 2 layers, 9/3 heads": {
-   "no": {
+   "off": {
     "embed": {
      "load_bytes": 2031040,
      "store_bytes": 2027520,
@@ -196,8 +270,8 @@
      "macs": 0,
      "calls": 128
     },
-    "attention": {
-     "load_bytes": 6973824,
+    "causal_attention": {
+     "load_bytes": 6758400,
      "store_bytes": 4055040,
      "transpose_tiles": 1344,
      "matmul_tiles": 1152,
@@ -237,7 +311,7 @@
      "calls": 32
     }
    },
-   "yes": {
+   "copy": {
     "embed": {
      "load_bytes": 99244,
      "store_bytes": 99072,
@@ -270,8 +344,8 @@
      "macs": 0,
      "calls": 128
     },
-    "attention": {
-     "load_bytes": 2909600,
+    "causal_attention": {
+     "load_bytes": 2901504,
      "store_bytes": 198144,
      "transpose_tiles": 1344,
      "matmul_tiles": 1152,
@@ -317,6 +391,80 @@
      "matmul_tiles": 0,
      "macs": 0,
      "calls": 124
+    }
+   },
+   "fixed": {
+    "embed": {
+     "load_bytes": 99244,
+     "store_bytes": 99072,
+     "calls": 32,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0
+    },
+    "rmsnorm": {
+     "load_bytes": 864000,
+     "store_bytes": 495360,
+     "calls": 160,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0
+    },
+    "matmul": {
+     "load_bytes": 983330304,
+     "store_bytes": 1955296,
+     "transpose_tiles": 5696,
+     "matmul_tiles": 5696,
+     "macs": 329117184,
+     "calls": 480
+    },
+    "rope": {
+     "load_bytes": 308224,
+     "store_bytes": 264192,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 128
+    },
+    "causal_attention": {
+     "load_bytes": 2901504,
+     "store_bytes": 198144,
+     "transpose_tiles": 1344,
+     "matmul_tiles": 1152,
+     "macs": 2331648,
+     "calls": 64
+    },
+    "add": {
+     "load_bytes": 792576,
+     "store_bytes": 396288,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 128
+    },
+    "silu_gate": {
+     "load_bytes": 1056768,
+     "store_bytes": 528384,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 64
+    },
+    "softmax": {
+     "load_bytes": 128000,
+     "store_bytes": 128000,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 32
+    },
+    "argmax": {
+     "load_bytes": 256000,
+     "store_bytes": 128,
+     "transpose_tiles": 0,
+     "matmul_tiles": 0,
+     "macs": 0,
+     "calls": 32
     }
    }
   }

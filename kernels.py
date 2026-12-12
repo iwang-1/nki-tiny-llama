@@ -1,6 +1,7 @@
 """NKI kernels for a Llama-style decoder. Rows sit on partitions, so each tile has at most 128."""
 
 import nki
+import nki.isa as nisa
 import nki.language as nl
 
 
@@ -55,7 +56,7 @@ def attention(q, k, v, mask, out, head, kv_heads):
     """Causal attention for every head. q is [T, H*head]; k, v are [N, kv_heads*head]; mask is [T, N].
 
     Query heads share key/value heads in groups. Each key/value head is loaded once per group.
-    shortcut: T, N and head must be at most 128; tile over keys (online softmax) to go past that.
+    Single-tile baseline for arbitrary additive masks. The decoder uses causal_attention instead.
     """
     group = (q.shape[1] // head) // kv_heads
     m = nl.load(mask)
@@ -69,6 +70,64 @@ def attention(q, k, v, mask, out, head, kv_heads):
             probs = nl.multiply(e, nl.reciprocal(nl.sum(e, axis=1, keepdims=True)))
             pt = nl.copy(nl.transpose(nl.copy(probs)))  # transpose also needs an SBUF input
             nl.store(out[:, n * head:(n + 1) * head], value=nl.matmul(pt, vg, transpose_x=True))
+    return out
+
+
+@nki.jit
+def causal_attention(q, k, v, out, head, kv_heads):
+    """Stream key/value tiles through each group of query heads.
+
+    Query row 0 is at position len(k) - len(q). For each row and head keep a
+    running score maximum, sum of exponentials and weighted value sum. Both sums
+    use the same origin (the running maximum) and change scale together.
+    """
+    group = (q.shape[1] // head) // kv_heads
+    past = k.shape[0] - q.shape[0]
+    for i in range(0, q.shape[0], 128):
+        end = min(i + 128, q.shape[0])
+        rows = end - i
+        visible = past + end
+        for g in range(kv_heads):
+            # Pack heads side by side in SBUF. A key and value tile is loaded
+            # just once for the whole group, including in single-token decode.
+            qt = nl.ndarray((head, group * rows), dtype=nl.float32, buffer=nl.sbuf)
+            for h in range(group):
+                col = (g * group + h) * head
+                qt[:, h * rows:(h + 1) * rows] = nl.copy(nl.transpose(nl.load(q[i:end, col:col + head])))
+            maxima = nl.full((rows, group), float("-inf"), dtype=nl.float32)
+            totals = nl.zeros((rows, group), dtype=nl.float32)
+            weighted = nl.zeros((rows, group * head), dtype=nl.float32)
+
+            for j in range(0, visible, 128):
+                stop = min(j + 128, visible)
+                kt = nl.copy(nl.transpose(nl.load(k[j:stop, g * head:(g + 1) * head])))
+                vt = nl.load(v[j:stop, g * head:(g + 1) * head])
+                for h in range(group):
+                    dot = nl.matmul(qt[:, h * rows:(h + 1) * rows], kt, transpose_x=True)
+                    # affine_select requires SBUF, whereas the matmul lives in PSUM.
+                    scores = nl.copy(nl.multiply(dot, head ** -0.5))
+                    if stop > past + i + 1:
+                        # Row p can see column c iff past + i + p >= j + c.
+                        masked = nl.ndarray((rows, stop - j), dtype=nl.float32, buffer=nl.sbuf)
+                        nisa.affine_select(dst=masked, pattern=[[-1, stop - j]], channel_multiplier=1,
+                                           offset=past + i - j, on_true_tile=scores,
+                                           on_false_value=float("-inf"), cmp_op=nl.greater_equal)
+                        scores = masked
+                    old = maxima[:, h:h + 1]
+                    peak = nl.maximum(old, nl.max(scores, axis=1, keepdims=True))
+                    gain = nl.exp(nl.subtract(old, peak))
+                    mass = nl.exp(nl.subtract(scores, peak))
+                    totals[:, h:h + 1] = nl.add(nl.multiply(totals[:, h:h + 1], gain),
+                                                 nl.sum(mass, axis=1, keepdims=True))
+                    mt = nl.copy(nl.transpose(nl.copy(mass)))
+                    acc = nl.multiply(weighted[:, h * head:(h + 1) * head], gain)
+                    weighted[:, h * head:(h + 1) * head] = nl.add(acc, nl.matmul(mt, vt, transpose_x=True))
+                    maxima[:, h:h + 1] = peak
+
+            for h in range(group):
+                col = (g * group + h) * head
+                norm = nl.reciprocal(totals[:, h:h + 1])
+                nl.store(out[i:end, col:col + head], value=nl.multiply(weighted[:, h * head:(h + 1) * head], norm))
     return out
 
 

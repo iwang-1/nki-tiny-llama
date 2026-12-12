@@ -1,0 +1,166 @@
+{
+  "seed": 17,
+  "heads": 4,
+  "kv_heads": 2,
+  "head_width": 64,
+  "attention": [
+    {
+      "queries": 128,
+      "cached": 0,
+      "keys": 128,
+      "dense_scores": 65536,
+      "visited_scores": 65536,
+      "largest_matmul": 16384,
+      "max_abs": 8.524894847816711e-07,
+      "load_bytes": 262144,
+      "transpose_tiles": 10,
+      "matmul_tiles": 8,
+      "macs": 8388608,
+      "store_bytes": 131072,
+      "calls": 1
+    },
+    {
+      "queries": 129,
+      "cached": 0,
+      "keys": 129,
+      "dense_scores": 66564,
+      "visited_scores": 66052,
+      "largest_matmul": 16384,
+      "max_abs": 7.952655338705483e-07,
+      "load_bytes": 395264,
+      "transpose_tiles": 26,
+      "matmul_tiles": 24,
+      "macs": 8454656,
+      "store_bytes": 132096,
+      "calls": 1
+    },
+    {
+      "queries": 257,
+      "cached": 0,
+      "keys": 257,
+      "dense_scores": 264196,
+      "visited_scores": 197636,
+      "largest_matmul": 16384,
+      "max_abs": 5.658665509500338e-07,
+      "load_bytes": 919552,
+      "transpose_tiles": 48,
+      "matmul_tiles": 48,
+      "macs": 25297408,
+      "store_bytes": 263168,
+      "calls": 1
+    },
+    {
+      "queries": 512,
+      "cached": 0,
+      "keys": 512,
+      "dense_scores": 1048576,
+      "visited_scores": 655360,
+      "largest_matmul": 16384,
+      "max_abs": 6.313505428456878e-07,
+      "load_bytes": 1835008,
+      "transpose_tiles": 76,
+      "matmul_tiles": 80,
+      "macs": 83886080,
+      "store_bytes": 524288,
+      "calls": 1
+    },
+    {
+      "queries": 1024,
+      "cached": 0,
+      "keys": 1024,
+      "dense_scores": 4194304,
+      "visited_scores": 2359296,
+      "largest_matmul": 16384,
+      "max_abs": 9.031504328849138e-07,
+      "load_bytes": 5767168,
+      "transpose_tiles": 248,
+      "matmul_tiles": 288,
+      "macs": 301989888,
+      "store_bytes": 1048576,
+      "calls": 1
+    },
+    {
+      "queries": 2048,
+      "cached": 0,
+      "keys": 2048,
+      "dense_scores": 16777216,
+      "visited_scores": 8912896,
+      "largest_matmul": 16384,
+      "max_abs": 7.781231485814999e-07,
+      "load_bytes": 19922944,
+      "transpose_tiles": 880,
+      "matmul_tiles": 1088,
+      "macs": 1140850688,
+      "store_bytes": 2097152,
+      "calls": 1
+    },
+    {
+      "queries": 130,
+      "cached": 255,
+      "keys": 385,
+      "dense_scores": 200200,
+      "visited_scores": 199176,
+      "largest_matmul": 16384,
+      "max_abs": 2.9086561864621885e-07,
+      "load_bytes": 919552,
+      "transpose_tiles": 50,
+      "matmul_tiles": 56,
+      "macs": 25494528,
+      "store_bytes": 133120,
+      "calls": 1
+    },
+    {
+      "queries": 1,
+      "cached": 4096,
+      "keys": 4097,
+      "dense_scores": 16388,
+      "visited_scores": 16388,
+      "largest_matmul": 128,
+      "max_abs": 1.8950615555957118e-08,
+      "load_bytes": 4196352,
+      "transpose_tiles": 202,
+      "matmul_tiles": 264,
+      "macs": 2097664,
+      "store_bytes": 1024,
+      "calls": 1
+    }
+  ],
+  "decoder": [
+    {
+      "cached": 0,
+      "queries": 127,
+      "rows_matched": 127,
+      "max_abs": 2.634834761927607e-06
+    },
+    {
+      "cached": 127,
+      "queries": 2,
+      "rows_matched": 2,
+      "max_abs": 1.2517710241688462e-06
+    },
+    {
+      "cached": 129,
+      "queries": 128,
+      "rows_matched": 128,
+      "max_abs": 2.256386051779913e-06
+    },
+    {
+      "cached": 257,
+      "queries": 256,
+      "rows_matched": 256,
+      "max_abs": 2.2152961212107414e-06
+    },
+    {
+      "cached": 513,
+      "queries": 511,
+      "rows_matched": 511,
+      "max_abs": 2.3527253478761168e-06
+    },
+    {
+      "cached": 1024,
+      "queries": 1,
+      "rows_matched": 1,
+      "max_abs": 6.794019369316118e-07
+    }
+  ]
+}

@@ -86,6 +86,58 @@ class Kernels(unittest.TestCase):
         k2[5:], v2[5:] = rand(rng, 3, 16), rand(rng, 3, 16)  # change keys 5..7: rows 0..4 must not notice
         self.close(port.attention(q, k2, v2, mask, 16, 1)[:5], base[:5], 1e-7)
 
+    def test_causal_attention(self):
+        rng = np.random.default_rng(12)
+        # Tail queries, tail keys, partial/complete KV tiles, and off-grid
+        # cached positions where two key tiles touch the same diagonal.
+        for t, past, head, h, kv in [
+            (1, 0, 16, 1, 1), (127, 0, 32, 3, 1), (128, 0, 8, 2, 2),
+            (129, 0, 16, 4, 2), (257, 0, 8, 6, 2), (1, 128, 16, 4, 2),
+            (129, 127, 8, 2, 1), (126, 200, 16, 3, 1), (1, 1024, 128, 1, 1),
+        ]:
+            with self.subTest(t=t, past=past, heads=h, kv_heads=kv):
+                q = rand(rng, t, h * head)
+                k, v = rand(rng, t + past, kv * head), rand(rng, t + past, kv * head)
+                got = port.causal_attention(q, k, v, head, kv)
+                want = ref.causal_attention(q.astype(np.float64), k, v, head, kv)
+                np.testing.assert_allclose(got, want, atol=4e-6, rtol=2e-5)
+
+    def test_online_softmax_rescales_both_sums(self):
+        # All scores are huge. The peak rises by 2 between blocks in head 0,
+        # falls by 2 in head 1, then returns to its starting value in both.
+        q = np.array([[2, 0, 0, 0, -2, 0, 0, 0]], np.float32)
+        k, v = np.zeros((257, 4), np.float32), np.zeros((257, 4), np.float32)
+        k[:, 0] = 1000
+        k[128:256, 0] += 2
+        v[:128, 0], v[128:256, 1], v[256:, 2] = 1, 1, 1
+        masses = np.array([[128, 128 * np.exp(sign * 2), 1, 0] for sign in (1, -1)])
+        want = (masses / masses.sum(1, keepdims=True)).reshape(1, -1)
+        np.testing.assert_allclose(port.causal_attention(q, k, v, 4, 1), want, rtol=2e-6)
+
+    def test_future_tiles_are_invisible(self):
+        q = np.ones((257, 8), np.float32)
+        k, v = np.ones_like(q), np.ones_like(q)
+        k[129:] *= 1e10  # larger than a finite -1e9 additive mask
+        v[129:] = -1
+        got = port.causal_attention(q, k, v, 8, 1)
+        np.testing.assert_allclose(got[:129], 1, atol=1e-6)
+        np.testing.assert_allclose(got[129:], -1, atol=1e-6)
+
+    def test_mask_is_below_every_finite_score(self):
+        # A finite mask like -3e38 would outrank the valid keys here.
+        q = np.ones((129, 1), np.float32)
+        k = np.full_like(q, -3.25e38)
+        v = np.arange(129, dtype=np.float32)[:, None]
+        got = port.causal_attention(q, k, v, 1, 1)
+        np.testing.assert_allclose(got, v / 2, atol=1e-5)
+
+    def test_causal_attention_rejects_invalid_shapes(self):
+        x = np.ones((3, 8), np.float32)
+        for args in [(x, x, x, 0, 1), (x, x, x, 8, 2), (x, x[:2], x[:2], 8, 1),
+                     (x, x, x[:1], 8, 1), (x[:0], x, x, 8, 1), (x, x, x, 4, 1)]:
+            with self.assertRaises(ValueError):
+                port.causal_attention(*args)
+
     def test_silu_gate(self):
         rng = np.random.default_rng(7)
         for t in ROWS:
