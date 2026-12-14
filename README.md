@@ -54,10 +54,11 @@ flowchart TB
     subgraph layer["one decoder layer, repeated"]
         direction TB
         n1[rmsnorm] --> qkv["matmul: q, k, v"]
-        qkv --> rope["rope on q and k"]
-        rope --> cache[("KV cache<br/>fixed rows")]
-        cache --> attn[causal_attention]
-        rope --> attn
+        qkv -- q, k --> rope[rope]
+        rope -- k --> cache[("KV cache<br/>fixed rows")]
+        qkv -- v --> cache
+        rope -- q --> attn[causal_attention]
+        cache -- k, v --> attn
         attn --> o["matmul: o_proj"]
         o --> a1[add residual]
         a1 --> n2[rmsnorm]
