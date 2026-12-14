@@ -6,3 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./run.sh test
+      - name: Evidence is reproducible
+        run: |
+          ./run.sh work
+          ./run.sh mutate
+          git diff --exit-code evidence/work.json evidence/work.md evidence/mutants.json evidence/mutants.md

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="236" viewBox="0 0 860 236" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" role="img" aria-label="Counted matmul work and memory traffic with and without the KV cache">
+<title>Counted matmul work and memory traffic with and without the KV cache</title>
+<rect width="860" height="236" rx="8" fill="#ffffff"/>
+<text x="16" y="24" fill="#191919" text-anchor="start" font-size="15" font-weight="600">Work to generate 32 tokens after a 12-token prompt (counted in the simulator, not timed)</text>
+<rect x="16" y="38" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="31" y="47" fill="#666666" text-anchor="start">No cache</text>
+<rect x="146" y="38" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="161" y="47" fill="#666666" text-anchor="start">Copy prefix</text>
+<rect x="276" y="38" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="291" y="47" fill="#666666" text-anchor="start">Fixed capacity</text>
+<text x="118" y="74" fill="#191919" text-anchor="start" font-weight="600">Matmul GFLOPs</text>
+<rect x="118" y="86" width="28.3" height="14" rx="2" fill="#257de0"/>
+<text x="151.3" y="97" fill="#666666" text-anchor="start">2.023</text>
+<rect x="118" y="102" width="1.4" height="14" rx="2" fill="#f47230"/>
+<text x="124.4" y="113" fill="#666666" text-anchor="start">0.098</text>
+<rect x="118" y="118" width="1.4" height="14" rx="2" fill="#00b894"/>
+<text x="124.4" y="129" fill="#666666" text-anchor="start">0.098</text>
+<rect x="118" y="154" width="190.0" height="14" rx="2" fill="#257de0"/>
+<text x="313.0" y="165" fill="#666666" text-anchor="start">13.595</text>
+<rect x="118" y="170" width="9.3" height="14" rx="2" fill="#f47230"/>
+<text x="132.3" y="181" fill="#666666" text-anchor="start">0.663</text>
+<rect x="118" y="186" width="9.3" height="14" rx="2" fill="#00b894"/>
+<text x="132.3" y="197" fill="#666666" text-anchor="start">0.663</text>
+<line x1="118" y1="82" x2="118" y2="216" stroke="#666666"/>
+<text x="368" y="74" fill="#191919" text-anchor="start" font-weight="600">HBM to SBUF, MB</text>
+<rect x="368" y="86" width="31.4" height="14" rx="2" fill="#257de0"/>
+<text x="404.4" y="97" fill="#666666" text-anchor="start">185</text>
+<rect x="368" y="102" width="25.2" height="14" rx="2" fill="#f47230"/>
+<text x="398.2" y="113" fill="#666666" text-anchor="start">148</text>
+<rect x="368" y="118" width="25.1" height="14" rx="2" fill="#00b894"/>
+<text x="398.1" y="129" fill="#666666" text-anchor="start">147</text>
+<rect x="368" y="154" width="190.0" height="14" rx="2" fill="#257de0"/>
+<text x="563.0" y="165" fill="#666666" text-anchor="start">1118</text>
+<rect x="368" y="170" width="168.7" height="14" rx="2" fill="#f47230"/>
+<text x="541.7" y="181" fill="#666666" text-anchor="start">992</text>
+<rect x="368" y="186" width="168.2" height="14" rx="2" fill="#00b894"/>
+<text x="541.2" y="197" fill="#666666" text-anchor="start">990</text>
+<line x1="368" y1="82" x2="368" y2="216" stroke="#666666"/>
+<text x="618" y="74" fill="#191919" text-anchor="start" font-weight="600">SBUF to HBM, MB</text>
+<rect x="618" y="86" width="75.4" height="14" rx="2" fill="#257de0"/>
+<text x="698.4" y="97" fill="#666666" text-anchor="start">32.0</text>
+<rect x="618" y="102" width="6.1" height="14" rx="2" fill="#f47230"/>
+<text x="629.1" y="113" fill="#666666" text-anchor="start">2.6</text>
+<rect x="618" y="118" width="4.0" height="14" rx="2" fill="#00b894"/>
+<text x="627.0" y="129" fill="#666666" text-anchor="start">1.7</text>
+<rect x="618" y="154" width="190.0" height="14" rx="2" fill="#257de0"/>
+<text x="813.0" y="165" fill="#666666" text-anchor="start">80.7</text>
+<rect x="618" y="170" width="15.8" height="14" rx="2" fill="#f47230"/>
+<text x="638.8" y="181" fill="#666666" text-anchor="start">6.7</text>
+<rect x="618" y="186" width="9.6" height="14" rx="2" fill="#00b894"/>
+<text x="632.6" y="197" fill="#666666" text-anchor="start">4.1</text>
+<line x1="618" y1="82" x2="618" y2="216" stroke="#666666"/>
+<text x="16" y="113" fill="#191919" text-anchor="start">192 wide</text>
+<text x="16" y="181" fill="#191919" text-anchor="start">576 wide</text>
+</svg>
