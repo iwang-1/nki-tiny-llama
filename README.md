@@ -36,7 +36,8 @@ One real head of the decoder, computed twice. `./run.sh plots` redraws it.
 | 576 | Fixed capacity | 0.663 | 989.74 | 4.06 |
 
 - The cache removes recomputation but hardly any reading: each new token still streams every weight
-  matrix from HBM. Decode is limited by that traffic, not by arithmetic.
+  matrix from HBM. On hardware that traffic would probably matter more than the arithmetic, but I
+  have not measured it.
 - Writing new keys and values straight into reserved cache rows, instead of copying the prefix, cuts
   writes to HBM by another 35% and 40%.
 
