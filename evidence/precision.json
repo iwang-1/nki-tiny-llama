@@ -1,0 +1,168 @@
+{
+ "settings": {
+  "prompt_lens": [
+   12,
+   100
+  ],
+  "prompts": 2,
+  "new_tokens": 8
+ },
+ "rows": [
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 12,
+   "mode": "float32",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 248,
+   "rows": 248,
+   "logit_abs": 1.8557091980841989e-06,
+   "logit_rel": 4.796896475124794e-07,
+   "prob_abs": 1.3969838619232178e-08,
+   "prob_rel": 1.1123544762256478e-06
+  },
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 12,
+   "mode": "bf16 linear layers",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 248,
+   "rows": 248,
+   "logit_abs": 0.02198137778751208,
+   "logit_rel": 0.005334826503097512,
+   "prob_abs": 0.0001328643411397934,
+   "prob_rel": 0.010265140812953145
+  },
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 12,
+   "mode": "bf16 linear layers and attention",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 248,
+   "rows": 248,
+   "logit_abs": 0.025104432858097603,
+   "logit_rel": 0.006188281347137174,
+   "prob_abs": 0.0002211146056652069,
+   "prob_rel": 0.009420808147774068
+  },
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 100,
+   "mode": "float32",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1656,
+   "rows": 1656,
+   "logit_abs": 2.0814467491803157e-06,
+   "logit_rel": 4.918458523314378e-07,
+   "prob_abs": 3.3527612686157227e-08,
+   "prob_rel": 1.186072191470006e-06
+  },
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 100,
+   "mode": "bf16 linear layers",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1656,
+   "rows": 1656,
+   "logit_abs": 0.022328084119582647,
+   "logit_rel": 0.005194199418061412,
+   "prob_abs": 0.0002185925841331482,
+   "prob_rel": 0.0088842594359822
+  },
+  {
+   "config": "192 wide, 2 layers, 3/1 heads",
+   "prompt_len": 100,
+   "mode": "bf16 linear layers and attention",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1648,
+   "rows": 1656,
+   "logit_abs": 0.025104432858097603,
+   "logit_rel": 0.0059321773094848,
+   "prob_abs": 0.00011457130312919617,
+   "prob_rel": 0.00692616300365991
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 12,
+   "mode": "float32",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 248,
+   "rows": 248,
+   "logit_abs": 1.870435259787584e-06,
+   "logit_rel": 4.615775996875846e-07,
+   "prob_abs": 2.9802322387695312e-08,
+   "prob_rel": 1.5880393113838068e-06
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 12,
+   "mode": "bf16 linear layers",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 248,
+   "rows": 248,
+   "logit_abs": 0.022712057994271007,
+   "logit_rel": 0.0050495381354607235,
+   "prob_abs": 0.00014120060950517654,
+   "prob_rel": 0.010337812236015473
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 12,
+   "mode": "bf16 linear layers and attention",
+   "matched": 15,
+   "total": 16,
+   "rows_ok": 246,
+   "rows": 248,
+   "logit_abs": 0.02282640804519312,
+   "logit_rel": 0.005106942599772654,
+   "prob_abs": 0.00018867477774620056,
+   "prob_rel": 0.013796531063340384
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 100,
+   "mode": "float32",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1656,
+   "rows": 1656,
+   "logit_abs": 2.0838664117617256e-06,
+   "logit_rel": 4.6632263127610884e-07,
+   "prob_abs": 2.2351741790771484e-08,
+   "prob_rel": 1.3202414004819007e-06
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 100,
+   "mode": "bf16 linear layers",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1640,
+   "rows": 1656,
+   "logit_abs": 0.021054868401662707,
+   "logit_rel": 0.004711607989273647,
+   "prob_abs": 0.00015220977365970612,
+   "prob_rel": 0.00727356569760415
+  },
+  {
+   "config": "576 wide, 2 layers, 9/3 heads",
+   "prompt_len": 100,
+   "mode": "bf16 linear layers and attention",
+   "matched": 16,
+   "total": 16,
+   "rows_ok": 1640,
+   "rows": 1656,
+   "logit_abs": 0.020695521933661642,
+   "logit_rel": 0.004441484170363402,
+   "prob_abs": 0.00016507506370544434,
+   "prob_rel": 0.007681313439536466
+  }
+ ]
+}

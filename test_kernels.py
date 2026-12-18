@@ -170,5 +170,23 @@ class Kernels(unittest.TestCase):
             self.close(port.append(a, b), ref.append(a, b), 0)
 
 
+class Precision(unittest.TestCase):
+    def test_round_bf16(self):
+        from model import round_bf16
+        x = np.array([1.0, 1 + 2.0**-8, 1 + 3 * 2.0**-8, -3.14159265, 1e-3], np.float32)
+        got = round_bf16(x)
+        self.assertEqual(got[:2].tolist(), [1.0, 1.0])  # 1 + 2^-8 is a tie, and 1.0 has the even mantissa
+        self.assertEqual(got[2], np.float32(1 + 2.0**-7 * 2))  # the tie above an odd mantissa goes up
+        self.assertTrue((np.abs(got - x) <= np.abs(x) * 2.0**-8).all())
+
+    def test_bf16_mode_rounds_only_the_named_ops(self):
+        rng = np.random.default_rng(12)
+        a, b = rand(rng, 20, 64), rand(rng, 64, 30)
+        low = NKI(kernels, bf16=("matmul",))
+        err = rel(low.matmul(a, b), ref.matmul(a, b))
+        self.assertTrue(1e-5 < err < 2e-2, err)  # clearly not float32, clearly bfloat16-sized
+        self.assertEqual(rel(low.add(a, a), a + a), 0)  # add was not named, so it is untouched
+
+
 if __name__ == "__main__":
     unittest.main()

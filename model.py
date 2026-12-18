@@ -58,6 +58,12 @@ class KVCache:
         self.length = int(length)
 
 
+def round_bf16(x):
+    """Nearest bfloat16 value (ties to even), kept as float32."""
+    from ml_dtypes import bfloat16
+    return np.asarray(x, np.float32).astype(bfloat16).astype(np.float32)
+
+
 def random_weights(cfg, seed=0):
     rng = np.random.default_rng(seed)
     head = cfg.hidden // cfg.heads
@@ -137,9 +143,10 @@ class NumPy:
 class NKI:
     """The port: every op runs as a kernel in NKI's CPU simulator."""
 
-    def __init__(self, kernels):
+    def __init__(self, kernels, bf16=()):
+        """`bf16` names ops whose float inputs are rounded to bfloat16 first (accumulation stays float32)."""
         import nki
-        self.sim, self.k = nki.simulate, kernels
+        self.sim, self.k, self.bf16 = nki.simulate, kernels, set(bf16)
 
     def _run(self, name, shape, *args, out=None, **kw):
         if out is None:
@@ -148,6 +155,8 @@ class NKI:
             raise ValueError("output must be a contiguous float32 tensor of the requested shape")
         out.fill(np.nan)  # an unwritten element stays NaN, even when reusing cache storage
         args = [np.ascontiguousarray(a, np.int32 if a.dtype.kind in "iu" else np.float32) for a in args]
+        if name in self.bf16:
+            args = [a if a.dtype.kind == "i" else round_bf16(a) for a in args]
         # Simulated nl.store updates the supplied array, including a contiguous
         # slice of a larger buffer. Returning that view keeps the cache in place.
         self.sim(getattr(self.k, name))(*args, out, **kw)

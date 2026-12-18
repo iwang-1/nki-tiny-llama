@@ -19,9 +19,10 @@ One real head of the decoder, computed twice. `./run.sh plots` redraws it.
 |---|---|---|
 | Does the port compute the same model? | 384 of 384 greedy tokens and 21,108 of 21,108 positions (top-1) match the reference. Worst logit error 2.6e-06. | [errors.md](evidence/errors.md) |
 | Is the NumPy reference itself right? | Hugging Face `LlamaForCausalLM` loaded with the same random weights: 9 of 9 config and prompt cases agree, worst logit error 3.3e-06, and 54 of 54 greedy tokens match HF `generate` using this repo's fixed KV cache. A wrong rotary layout is off by more than 1 on the same check. | [hf.md](evidence/hf.md) |
+| How much does bfloat16 cost? | Rounding matmul operands to bfloat16 (float32 accumulate), with and without attention operands: worst logit error 2.5e-02 absolute (6.2e-03 relative), 127 of 128 greedy tokens and 7,574 of 7,616 top-1 positions still match. Values rounded only, not a bfloat16 kernel. | [precision.md](evidence/precision.md) |
 | Does it hold past one 128-row tile? | 1,025 of 1,025 positions match in a six-chunk cached pass. At 2,048 tokens attention skips 46.9% of score products. One query after 4,096 cached tokens is within 1.9e-08. | [context.md](evidence/context.md) |
 | What does the KV cache save? | For 32 new tokens at widths 192 and 576: matmul arithmetic down 20.6x and 20.5x, writes back to HBM down 19.0x and 19.9x, reads from HBM down only 1.3x and 1.1x. | [work.md](evidence/work.md) |
-| Would the tests notice a broken kernel? | 34 of 34 planted bugs make at least one of the 25 model tests fail. | [mutants.md](evidence/mutants.md) |
+| Would the tests notice a broken kernel? | 36 of 36 planted bugs make at least one of the 27 model tests fail. | [mutants.md](evidence/mutants.md) |
 
 ## Where the work goes
 
@@ -103,12 +104,13 @@ Needs Docker. NKI ships for Linux x86_64 only, so Apple silicon runs the image u
 
 ```sh
 ./run.sh          # validation table, a few seconds
-./run.sh test     # 25 model tests, plus checks that this README matches evidence/
+./run.sh test     # 27 model tests, plus checks that this README matches evidence/
 ./run.sh plots    # docs/*.svg
 ./run.sh context  # evidence/context.{json,md}
 ./run.sh work     # evidence/work.{json,md}
 ./run.sh mutate   # evidence/mutants.{json,md}
 ./run.sh errors   # evidence/errors.{json,md}, several minutes
+./run.sh precision # evidence/precision.{json,md}
 ./run.sh hf       # evidence/hf.{json,md}; builds a second image with torch and transformers
 ```
 
@@ -139,7 +141,7 @@ The container has no network.
   patterns) are not. A real small model was not tried.
 - **One sequence**, up to the cache capacity the caller reserves. The longest full-decoder comparison
   uses 1,025 positions; the 2,048 and 4,096 cases exercise attention alone.
-- **float32 only**, no bf16 or quantisation. `argmax` returns indices as float32, so vocabularies
+- **float32 kernels.** bfloat16 is only emulated by rounding operands; there is no bfloat16 kernel, storage or quantisation. `argmax` returns indices as float32, so vocabularies
   above 16.7 million are out of range.
 
 ## Things NKI made me handle
@@ -160,6 +162,7 @@ The container has no network.
 | `test_readme.py` | README numbers, chart and links against `evidence/` |
 | `validate.py` | end-to-end comparison; `./run.sh` prints its table |
 | `hf_check.py`, `Dockerfile.hf` | the Hugging Face cross-check and its image |
+| `precision.py` | the bfloat16 rounding study |
 | `errors.py`, `work.py`, `mutate.py`, `context.py`, `plots.py` | scripts that generate evidence and figures |
 | `evidence/`, `docs/` | their committed output |
 | `run.sh`, `Dockerfile` | everything runs in Docker with no network |

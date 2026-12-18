@@ -37,6 +37,12 @@ class Readme(unittest.TestCase):
                   f"{max(r['nki']['max_abs'] for r in rows):.1e}",
                   f"{sum(r['greedy_match'] for r in rows)} of {sum(load('hf')['new_tokens'] for _ in rows)} greedy tokens")
 
+    def test_precision_numbers(self):
+        low = [r for r in load("precision")["rows"] if r["mode"] != "float32"]
+        self.says(f"{max(r['logit_abs'] for r in low):.1e} absolute", f"{max(r['logit_rel'] for r in low):.1e} relative",
+                  f"{sum(r['matched'] for r in low)} of {sum(r['total'] for r in low)} greedy tokens",
+                  f"{sum(r['rows_ok'] for r in low):,} of {sum(r['rows'] for r in low):,} top-1 positions")
+
     def test_long_context_numbers(self):
         d = load("context")
         dec, att = d["decoder"], d["attention"]
