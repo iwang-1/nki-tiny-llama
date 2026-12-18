@@ -18,6 +18,7 @@ One real head of the decoder, computed twice. `./run.sh plots` redraws it.
 | Question | Measured in the simulator | Raw output |
 |---|---|---|
 | Does the port compute the same model? | 384 of 384 greedy tokens and 21,108 of 21,108 positions (top-1) match the reference. Worst logit error 2.6e-06. | [errors.md](evidence/errors.md) |
+| Is the NumPy reference itself right? | Hugging Face `LlamaForCausalLM` loaded with the same random weights: 9 of 9 config and prompt cases agree, worst logit error 3.3e-06, and 54 of 54 greedy tokens match HF `generate` using this repo's fixed KV cache. A wrong rotary layout is off by more than 1 on the same check. | [hf.md](evidence/hf.md) |
 | Does it hold past one 128-row tile? | 1,025 of 1,025 positions match in a six-chunk cached pass. At 2,048 tokens attention skips 46.9% of score products. One query after 4,096 cached tokens is within 1.9e-08. | [context.md](evidence/context.md) |
 | What does the KV cache save? | For 32 new tokens at widths 192 and 576: matmul arithmetic down 20.6x and 20.5x, writes back to HBM down 19.0x and 19.9x, reads from HBM down only 1.3x and 1.1x. | [work.md](evidence/work.md) |
 | Would the tests notice a broken kernel? | 34 of 34 planted bugs make at least one of the 25 model tests fail. | [mutants.md](evidence/mutants.md) |
@@ -108,6 +109,7 @@ Needs Docker. NKI ships for Linux x86_64 only, so Apple silicon runs the image u
 ./run.sh work     # evidence/work.{json,md}
 ./run.sh mutate   # evidence/mutants.{json,md}
 ./run.sh errors   # evidence/errors.{json,md}, several minutes
+./run.sh hf       # evidence/hf.{json,md}; builds a second image with torch and transformers
 ```
 
 The container has no network.
@@ -132,10 +134,9 @@ The container has no network.
 
 - **Simulator only.** No latency, throughput, memory limit or compiler (NEFF) result. Passing in
   `nki.simulate` does not show that a kernel compiles or fits on a device.
-- **Random weights.** No trained model and no downloaded weights. The weight names follow Hugging
-  Face so real weights could be added; that is untested.
-- **The reference is my own NumPy.** A misreading of the Llama equations would appear on both sides.
-  It was not compared with Hugging Face's implementation.
+- **No pretrained weights.** The Hugging Face check loads random weights into HF's own model, so
+  the Llama equations are checked but real activation statistics (outlier channels, trained attention
+  patterns) are not. A real small model was not tried.
 - **One sequence**, up to the cache capacity the caller reserves. The longest full-decoder comparison
   uses 1,025 positions; the 2,048 and 4,096 cases exercise attention alone.
 - **float32 only**, no bf16 or quantisation. `argmax` returns indices as float32, so vocabularies
@@ -158,6 +159,7 @@ The container has no network.
 | `test_kernels.py`, `test_port.py` | per-kernel and end-to-end tests |
 | `test_readme.py` | README numbers, chart and links against `evidence/` |
 | `validate.py` | end-to-end comparison; `./run.sh` prints its table |
+| `hf_check.py`, `Dockerfile.hf` | the Hugging Face cross-check and its image |
 | `errors.py`, `work.py`, `mutate.py`, `context.py`, `plots.py` | scripts that generate evidence and figures |
 | `evidence/`, `docs/` | their committed output |
 | `run.sh`, `Dockerfile` | everything runs in Docker with no network |

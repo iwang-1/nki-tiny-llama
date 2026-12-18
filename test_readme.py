@@ -31,6 +31,12 @@ class Readme(unittest.TestCase):
                   f"{t['rows_ok']:,} of {t['rows']:,} positions",
                   f"{max(r['logit_abs'] for r in e):.1e}")
 
+    def test_hf_numbers(self):
+        rows = load("hf")["rows"]
+        self.says(f"{len(rows)} of {len(rows)} config and prompt cases",
+                  f"{max(r['nki']['max_abs'] for r in rows):.1e}",
+                  f"{sum(r['greedy_match'] for r in rows)} of {sum(load('hf')['new_tokens'] for _ in rows)} greedy tokens")
+
     def test_long_context_numbers(self):
         d = load("context")
         dec, att = d["decoder"], d["attention"]
