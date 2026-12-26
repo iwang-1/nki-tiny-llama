@@ -130,7 +130,8 @@ The container has no network.
 - **Mutation check:** [mutants.md](evidence/mutants.md) lists each planted bug and the tests that
   failed.
 - **CI:** runs the tests, then regenerates the work counts and the mutation results and fails if
-  either differs from the committed files.
+  either differs from the committed files. A second job runs `./run.sh hf`, which fails if the port or
+  the NumPy reference drifts from Hugging Face.
 
 ## Design boundaries
 
